@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Microsoft.Playwright.NUnit;
 using NUnit.Framework;
+using System.IO;
 
 namespace PlaywrightLab;
 
@@ -16,6 +17,33 @@ public class TodoTests : PageTest
     {
         _todo = new TodoPage(Page);
         await _todo.GotoAsync();
+    }
+
+    [SetUp]
+    public async Task StartTracing()
+    {
+        await Context.Tracing.StartAsync(new()
+        {
+            Title = TestContext.CurrentContext.Test.Name,
+            Screenshots = true,
+            Snapshots = true,
+            Sources = true
+            
+        });
+    }
+
+    [TearDown]
+    public async Task StopTracing()
+    {
+        var failed = TestContext.CurrentContext.Result.Outcome.Status == NUnit.Framework.Interfaces.TestStatus.Failed;
+        
+        Directory.CreateDirectory(Path.Combine(TestContext.CurrentContext.WorkDirectory, "traces"));
+
+        await Context.Tracing.StopAsync(new()
+        {
+            Path = failed
+                ? Path.Combine(TestContext.CurrentContext.WorkDirectory, "traces", $"{TestContext.CurrentContext.Test.Name}.zip") : null
+        });
     }
 
     [Test]
