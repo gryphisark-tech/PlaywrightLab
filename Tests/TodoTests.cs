@@ -6,34 +6,29 @@ using Microsoft.Playwright.NUnit;
 using NUnit.Framework;
 using NUnit.Framework.Internal;
 using NUnit.Framework.Interfaces;
+using System.Security.Permissions;
+using System.Security;
 
 namespace PlaywrightLab;
 
 [TestFixture]
 public class TodoTests : PageTest
 {
-    private ILocator NewTodoInput => Page.GetByPlaceholder("What needs to be done?");
-    private ILocator Todos => Page.GetByTestId("todo-item");
-    private ILocator TodoTitles => Page.GetByTestId("todo-title");
-    private ILocator Todo(string text) => Todos.Filter(new() { HasText = text});
+
+    private TodoPage _todo = null!;
 
     [SetUp]
     public async Task GoToApp()
     {
-        await Page.GotoAsync("https://demo.playwright.dev/todomvc");
+        
+        _todo = new TodoPage(Page);
+        await _todo.GotoAsync();
     }
 
-    private async Task AddTodoAsync(string text)
-    {
-       await NewTodoInput.FillAsync(text);
-       await NewTodoInput.PressAsync("Enter"); 
-
-    }
 
     [Test]
     public async Task CanAddATodo()
     {
-        var newTodo = Page.GetByPlaceholder("What needs to be done?");
 
         await AddTodoAsync("Buy an apple");
 
