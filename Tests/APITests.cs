@@ -20,7 +20,7 @@ public class ApiTests : PlaywrightTest
     {
         _request = await Playwright.APIRequest.NewContextAsync(new()
         {
-            BaseURL = "https://jsonplaceholder.typicode.com"
+            BaseURL = TestConfig.ApiBaseUrl
         });
     }
 

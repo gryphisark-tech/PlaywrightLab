@@ -1,121 +1,130 @@
-﻿using System.Text.RegularExpressions;
+﻿
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using System.IO;
-using Microsoft.Playwright;
 using Microsoft.Playwright.NUnit;
 using NUnit.Framework;
-using NUnit.Framework.Internal;
-using NUnit.Framework.Interfaces;
-using System.Security.Permissions;
-using System.Security;
 
 namespace PlaywrightLab;
 
 [TestFixture]
 public class TodoTests : PageTest
 {
-
     private TodoPage _todo = null!;
 
     [SetUp]
     public async Task GoToApp()
     {
-        
         _todo = new TodoPage(Page);
         await _todo.GotoAsync();
     }
 
-
     [Test]
     public async Task CanAddATodo()
     {
+        await _todo.AddAsync("Buy an apple");
 
-        await AddTodoAsync("Buy an apple");
+        await Expect(_todo.TodoTitles)
+            .ToHaveTextAsync(new[] { "Buy an apple" });
 
-        await Expect(TodoTitles).ToHaveTextAsync(new[] { "Buy an apple"});
-        await Expect(Page.GetByText("1 item left")).ToBeVisibleAsync();
+        await Expect(_todo.Counter)
+            .ToHaveTextAsync("1 item left");
     }
 
     [Test]
     public async Task CanCompleteATodo()
     {
-        await AddTodoAsync("Wash the car");
+        await _todo.AddAsync("Wash the car");
+        await _todo.CompleteAsync("Wash the car");
 
-        await Todo("Wash the car").GetByRole(AriaRole.Checkbox).CheckAsync();
+        await Expect(_todo.Todo("Wash the car")
+            .GetByRole(Microsoft.Playwright.AriaRole.Checkbox))
+            .ToBeCheckedAsync();
 
-        await Expect(Todo("Wash the car").GetByRole(AriaRole.Checkbox)).ToBeCheckedAsync();
-        await Expect(Page.GetByText("0 items left")).ToBeVisibleAsync();
-
+        await Expect(_todo.Counter)
+            .ToHaveTextAsync("0 items left");
     }
 
-[Test]
+    [Test]
     public async Task CanFilterByStatus()
     {
-        await AddTodoAsync("Buy an apple");
-        await AddTodoAsync("Wash the car");
-        await AddTodoAsync("Call the doctor");
+        await _todo.AddAsync("Buy an apple");
+        await _todo.AddAsync("Wash the car");
+        await _todo.AddAsync("Call the doctor");
 
-        await Todo("Wash the car").GetByRole(AriaRole.Checkbox).CheckAsync();
+        await _todo.CompleteAsync("Wash the car");
 
-        await Page.GetByRole(AriaRole.Link, new() { Name = "Active" }).ClickAsync();
-        await Expect(Page).ToHaveURLAsync(new Regex("#/active$"));
-        await Expect(TodoTitles).ToHaveTextAsync(new[] { "Buy an apple", "Call the doctor" });
+        await _todo.FilterAsync("Active");
 
-        await Page.GetByRole(AriaRole.Link, new() { Name = "Completed" }).ClickAsync();
-        await Expect(Page).ToHaveURLAsync(new Regex("#/completed$"));
-        await Expect(TodoTitles).ToHaveTextAsync(new[] { "Wash the car" });
+        await Expect(Page)
+            .ToHaveURLAsync(new Regex("#/active$"));
 
-        await Page.GetByRole(AriaRole.Link, new() { Name = "All" }).ClickAsync();
-        await Expect(TodoTitles).ToHaveTextAsync(new[] { "Buy an apple", "Wash the car", "Call the doctor" });
+        await Expect(_todo.TodoTitles)
+            .ToHaveTextAsync(new[] { "Buy an apple", "Call the doctor" });
+
+        await _todo.FilterAsync("Completed");
+
+        await Expect(Page)
+            .ToHaveURLAsync(new Regex("#/completed$"));
+
+        await Expect(_todo.TodoTitles)
+            .ToHaveTextAsync(new[] { "Wash the car" });
+
+        await _todo.FilterAsync("All");
+
+        await Expect(_todo.TodoTitles)
+            .ToHaveTextAsync(new[] {
+                "Buy an apple",
+                "Wash the car",
+                "Call the doctor"
+            });
     }
 
-[Test]
+    [Test]
     public async Task CanClearCompletedTodos()
     {
-        await AddTodoAsync("Buy an apple");
-        await AddTodoAsync("Wash the car");
-        await AddTodoAsync("Call the doctor");
+        await _todo.AddAsync("Buy an apple");
+        await _todo.AddAsync("Wash the car");
+        await _todo.AddAsync("Call the doctor");
 
-        await Todo("Buy an apple").GetByRole(AriaRole.Checkbox).CheckAsync();
-        await Todo("Call the doctor").GetByRole(AriaRole.Checkbox).CheckAsync();
+        await _todo.CompleteAsync("Buy an apple");
+        await _todo.CompleteAsync("Call the doctor");
 
-        var clearCompleted = Page.GetByRole(AriaRole.Button, new() { Name = "Clear completed" });
-        await Expect(clearCompleted).ToBeVisibleAsync();
-        await clearCompleted.ClickAsync();
+        await Expect(_todo.ClearCompleted)
+            .ToBeVisibleAsync();
 
-        await Expect(TodoTitles).ToHaveTextAsync (new[] { "Wash the car"});
-        await Expect(clearCompleted).ToBeHiddenAsync();
-        await Expect(Page.GetByText("1 item left")).ToBeVisibleAsync();
+        await _todo.ClearCompletedAsync();
+
+        await Expect(_todo.TodoTitles)
+            .ToHaveTextAsync(new[] { "Wash the car" });
+
+        await Expect(_todo.ClearCompleted)
+            .ToBeHiddenAsync();
+
+        await Expect(_todo.Counter)
+            .ToHaveTextAsync("1 item left");
     }
 
     [Test]
     public async Task CanEditATodo()
     {
-        await AddTodoAsync("Buy an apple");
+        await _todo.AddAsync("Buy an apple");
 
-        await TodoTitles.DblClickAsync();
+        await _todo.BeginEditAsync("Buy an apple");
+        await _todo.UpdateEditAsync("Buy two apples");
 
-        var editBox = Page.GetByRole(AriaRole.Textbox, new() { Name = "Edit"});
-        await Expect(editBox).ToHaveValueAsync("Buy an apple");
-
-        await editBox.FillAsync("Buy two apples");
-        await editBox.PressAsync("Enter");
-
-        await Expect(TodoTitles).ToHaveTextAsync(new[] {"Buy two apples" });
+        await Expect(_todo.TodoTitles)
+            .ToHaveTextAsync(new[] { "Buy two apples" });
     }
 
-      [Test]
+    [Test]
     public async Task EscapeCancelsAnEdit()
     {
-        await AddTodoAsync("Buy an apple");
+        await _todo.AddAsync("Buy an apple");
 
-        await TodoTitles.DblClickAsync();
+        await _todo.BeginEditAsync("Buy an apple");
+        await _todo.CancelEditAsync("Buy two apples");
 
-        var editBox = Page.GetByRole(AriaRole.Textbox, new() { Name = "Edit"});
-        await editBox.FillAsync("Buy two apples");
-        await editBox.PressAsync("Escape");
-
-        await Expect(TodoTitles).ToHaveTextAsync(new[] { "Buy an apple"});
+        await Expect(_todo.TodoTitles)
+            .ToHaveTextAsync(new[] { "Buy an apple" });
     }
 }
-
